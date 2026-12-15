@@ -5,11 +5,19 @@
   const state = new Map(), health = new Map();
   const helper = /^https?:$/.test(location.protocol) && ["127.0.0.1", "localhost"].includes(location.hostname);
   const RESOURCE = "f93d1835-75bc-43e5-84ad-12472b180a98";
+  const RENEWABLE_FORECAST = "db6c038f-98af-4570-ab60-24d71ebd0ae5";
+  const RESERVE_OUTLOOK = "0eede912-8820-4c66-a58a-f7436d36b95f";
   const ELEXON = "https://data.elexon.co.uk/bmrs/api/v1/";
   const NESO = "https://api.neso.energy/api/3/action/datastore_search_sql";
+  const REPD = "https://www.gov.uk/government/publications/renewable-energy-planning-database-quarterly-extract";
+  const blockedFeeds = new Set(["gas", "solar", "repd"]);
+  const gbDate = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit" });
+  const calendarLabel = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", dateStyle: "medium" });
+  const displayDate = date => calendarLabel.format(Date.parse(`${date}T00:00:00Z`));
   const colours = ["#36a89a", "#dc9245", "#a38ae3", "#e7b73e", "#6f8ed9", "#83a44c"];
   const ageLimits = { fuel: 20, frequency: 5, demand: 90, price: 90, intensity: 90,
-    regions: 90, embedded: 240, solar: 90, history: 240, carbonForecast: 90, demandForecast: 120 };
+    regions: 90, embedded: 240, solar: 90, history: 240, carbonForecast: 90, demandForecast: 120,
+    imbalance: 120, renewableForecast: 120 };
   let busy = false, snapshot = false, historyRequest = 0, chartId = 0;
   const fmt = (value, digits = 1) => C.number(value) === null ? "Unavailable" :
     Number(value).toLocaleString("en-GB", { maximumFractionDigits: digits, minimumFractionDigits: digits });
@@ -27,11 +35,13 @@
   }
   function target(id) { const el = $(id); el.replaceChildren(); return el; }
   function message(id, text) { target(id).append(node("p", text, "unavailable")); }
-  function source(id, label, time, url) {
+  function source(id, label, time, url, dateOnly = false) {
     const p = node("p", null, "stamp"), link = node("a", label);
     link.href = url;
     const limit = id === "history" && Number($("range").value) > 7 ? 2880 : ageLimits[id];
-    p.append(link, document.createTextNode(` · ${ukTime(time)} · ${C.describeAge(time, Date.now(), limit)}`));
+    const stamp = dateOnly ? displayDate(time) :
+      `${ukTime(time)} · ${C.describeAge(time, Date.now(), limit)}`;
+    p.append(link, document.createTextNode(` · ${stamp}`));
     if (snapshot) p.append(" · IMPORTED SNAPSHOT");
     else if (health.get(id)?.cached) p.append(" · CACHED RESPONSE");
     return p;
@@ -318,6 +328,62 @@
         source("solar", "Sheffield Solar PV Live", row[t], "https://www.solar.sheffield.ac.uk/pvlive/"));
       $("embedded").append(el); return row;
     },
+    imbalance(payload) {
+      const values = C.imbalanceSeries(payload), last = values.at(-1);
+      if (!last) throw new Error("No indicative settlement periods published.");
+      const el = target("imbalance");
+      const samePrice = values.every(row => row.buy === row.sell);
+      const series = (samePrice ? [["buy", "Cash-out price"]] : [["buy", "Buy price"], ["sell", "Sell price"]])
+        .map(([field, name]) => ({ name, points: values.map(row => ({ x: C.instant(row.time), y: row[field] })) }));
+      if (samePrice) el.append(metric(last.buy, "£/MWh", 2));
+      else el.append(node("p", `Buy: ${fmt(last.buy, 2)} £/MWh · Sell: ${fmt(last.sell, 2)} £/MWh`));
+      el.append(node("p", `Net imbalance: ${fmt(last.volume)} MWh${last.volume > 0 ? " (system short)" : last.volume < 0 ? " (system long)" : ""}.`),
+        chart("Indicative GB cash-out prices", series, "£/MWh", { tableDigits: 2, gap: 1800000 }),
+        source("imbalance", "Elexon · indicative settlement period start", last.time, "https://bmrs.elexon.co.uk/system-prices"));
+      return values;
+    },
+    renewableForecast(payload) {
+      const values = C.renewableForecast(payload);
+      const el = target("renewableForecast");
+      const series = [["wind", "Embedded wind", colours[0]], ["solar", "Embedded solar", colours[3]]]
+        .map(([field, name, colour]) => ({ name, colour, points: values.map(row => ({ x: C.instant(row.time), y: row[field] })) }));
+      el.append(chart("Embedded wind and solar forecast", series, "GW", { tableDigits: 3, gap: 1800000 }),
+        source("renewableForecast", "NESO · first forecast interval", values[0].time,
+          "https://www.neso.energy/data-portal/embedded-wind-and-solar-forecasts"));
+      return values;
+    },
+    reserve(payload) {
+      const { published, days } = C.reserveOutlook(payload);
+      const el = target("reserve");
+      el.append(table("GB daily planning outlook", ["Forecast date", "Peak demand (GW)", "Reserve required (GW)", "National surplus (GW)"],
+        days.map(row => [displayDate(row.date), fmt(row.peak, 2), fmt(row.reserve, 2), fmt(row.surplus, 2)])),
+        source("reserve", "NESO · outlook publication date", published, "https://www.neso.energy/data-portal/daily-opmr", true));
+      return days;
+    },
+    repd(payload) {
+      const published = typeof payload?.published === "string" && C.calendarDate(payload.published.slice(0, 10));
+      if (!published || !Array.isArray(payload.groups) || !payload.groups.length) {
+        throw new Error("No renewable project summary.");
+      }
+      const groups = new Map();
+      for (const row of payload.groups) {
+        const key = `${row.country} · ${row.technology}`;
+        if (!groups.has(key)) groups.set(key, new Map());
+        groups.get(key).set(row.stage, row);
+      }
+      const stages = ["Operational", "Under Construction", "Awaiting Construction"];
+      const rows = [...groups].map(([label, capacities]) => [label, ...stages.map(stage => {
+        const row = capacities.get(stage);
+        if (!row) return "No records";
+        const capacity = C.number(row.mw) === null ? "Capacity unavailable" : `${fmt(C.scale(row.mw), 3)} GW`;
+        return `${capacity} · ${fmt(row.projects, 0)} records${row.missing ? ` (${fmt(row.missing, 0)} without MW)` : ""}`;
+      })]);
+      const el = target("repd");
+      el.append(table("Recorded renewable project capacity by country and stage",
+        ["Country and technology", ...stages], rows),
+        source("repd", "DESNZ Renewable Energy Planning Database · page updated", published, REPD, true));
+      return rows;
+    },
     gas(payload) {
       const data = C.gasSnapshot(payload), el = target("gasSummary"), metrics = node("div", null, "gas-metrics");
       [["Supply", data.supply, "mcm/d"], ["Demand", data.demand, "mcm/d"], ["Linepack", data.linepack, "mcm"]].forEach(([name, value, unit]) => {
@@ -350,6 +416,12 @@
     const now = new Date(), ago = hours => new Date(now - hours * 3600000).toISOString();
     const query = params => new URLSearchParams(params).toString();
     const range = { from: ago(24), to: now.toISOString(), format: "json" };
+    const { year, month, day } = Object.fromEntries(gbDate.formatToParts(now).map(({ type, value }) => [type, value]));
+    const today = `${year}-${month}-${day}`;
+    // Step back one calendar day, which is not always 24 hours in UK time.
+    const yesterday = new Date(Date.parse(`${today}T00:00:00Z`) - 86400000).toISOString().slice(0, 10);
+    const settlementUrls = [today, yesterday].map(date => helper ? `/api/imbalance?date=${date}` :
+      `${ELEXON}balancing/settlement/system-prices/${date}?format=json`);
     return {
       fuel: ELEXON + "datasets/FUELINST?" + query(range),
       frequency: ELEXON + "system/frequency?" + query({ ...range, from: ago(2) }),
@@ -362,16 +434,25 @@
       embedded: NESO + "?" + query({ sql: historySQL(1, true) }),
       history: NESO + "?" + query({ sql: historySQL(Number($("range").value)) }),
       solar: "https://api0.solar.sheffield.ac.uk/pvlive/api/v4/gsp/0",
-      gas: "https://data.nationalgas.com/api/latest-gas-flows"
+      gas: "https://data.nationalgas.com/api/latest-gas-flows",
+      imbalance: settlementUrls,
+      renewableForecast: NESO + "?" + query({ sql:
+        `SELECT "DATE_GMT", "TIME_GMT", "EMBEDDED_WIND_FORECAST", "EMBEDDED_SOLAR_FORECAST" FROM "${RENEWABLE_FORECAST}" ORDER BY "DATE_GMT", "TIME_GMT" LIMIT 48` }),
+      reserve: NESO + "?" + query({ sql:
+        `SELECT "Publish Date", "Date", "Peak Demand Forecast", "OPMR total", "National Surplus" FROM "${RESERVE_OUTLOOK}" ORDER BY "Publish Date" DESC, "Date" ASC LIMIT 48` }),
+      repd: REPD
     };
   }
   const labels = { fuel: "Elexon metered generation & links", demand: "Elexon demand",
     demandForecast: "Elexon demand forecast", frequency: "Elexon frequency", price: "Elexon wholesale index",
     intensity: "NESO national carbon", carbonForecast: "NESO carbon forecast", regions: "NESO regional carbon",
-    embedded: "NESO embedded generation", history: "NESO historical mix", solar: "Sheffield Solar PV Live", gas: "National Gas flows" };
+    embedded: "NESO embedded generation", history: "NESO historical mix", solar: "Sheffield Solar PV Live", gas: "National Gas flows",
+    imbalance: "Elexon indicative settlement", renewableForecast: "NESO embedded wind and solar forecast",
+    reserve: "NESO operational planning margin", repd: "DESNZ renewable planning register" };
   const targets = { fuel: ["mix", "links"], demand: ["demand"], demandForecast: [], frequency: ["frequency"],
     price: ["price"], intensity: ["intensity"], carbonForecast: ["carbonForecast"], regions: ["regions"],
-    embedded: ["embedded"], history: ["historyChart"], solar: [], gas: ["gasSummary"] };
+    embedded: ["embedded"], history: ["historyChart"], solar: [], gas: ["gasSummary"],
+    imbalance: ["imbalance"], renewableForecast: ["renewableForecast"], reserve: ["reserve"], repd: ["repd"] };
   function feedHealth() {
     target("feedHealth").append(table("Public feed status", ["Feed", "Status", "Last successful retrieval"],
       Object.keys(labels).map(id => [labels[id], health.get(id)?.text || "Not requested",
@@ -389,13 +470,20 @@
       const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 45000);
       let payload;
       try {
-        const destination = helper ? `/api/${id}?${new URLSearchParams({ days: $("range").value })}` : url;
-        if (!helper && ["gas", "solar"].includes(id)) throw new Error("Browser-blocked feed. Use the optional local helper.");
-        const response = await fetch(destination, { signal: controller.signal, credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer" });
-        if (!response.ok) throw new Error(`Provider returned HTTP ${response.status}`);
-        const body = await response.text();
-        if (body.length > 12_000_000) throw new Error("Provider response exceeded size limit.");
-        payload = JSON.parse(body);
+        if (!helper && blockedFeeds.has(id)) throw new Error("Browser-blocked feed. Use the optional local helper.");
+        const read = async address => {
+          const response = await fetch(address, { signal: controller.signal, credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer" });
+          if (!response.ok) throw new Error(`Provider returned HTTP ${response.status}`);
+          const body = await response.text();
+          if (body.length > 12_000_000) throw new Error("Provider response exceeded size limit.");
+          return JSON.parse(body);
+        };
+        if (id === "imbalance") {
+          payload = await read(url[0]);
+          if (!C.rows(payload).length) payload = await read(url[1]);
+        } else {
+          payload = await read(helper ? `/api/${id}?${new URLSearchParams({ days: $("range").value })}` : url);
+        }
       } finally { clearTimeout(timer); }
       if (snapshot || (id === "history" && token !== historyRequest)) return;
       health.set(id, { text: "Retrieved successfully", cached: false });

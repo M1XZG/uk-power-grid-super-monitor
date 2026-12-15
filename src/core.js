@@ -118,12 +118,48 @@
       }))
     };
   }
-  function historicalRows(payload) {
+  function nesoRows(payload) {
     if (payload?.success !== true || !Array.isArray(payload.result?.records)) {
-      throw new Error("NESO did not return historical records.");
+      throw new Error("NESO did not return records.");
     }
-    return dedupe(payload.result.records, ["DATETIME"]).sort((a, b) =>
+    return payload.result.records;
+  }
+  function historicalRows(payload) {
+    return dedupe(nesoRows(payload), ["DATETIME"]).sort((a, b) =>
       instant(a.DATETIME) - instant(b.DATETIME));
+  }
+  function calendarDate(value) {
+    if (typeof value !== "string" || !/^\d{4}-\d\d-\d\d$/.test(value)) return null;
+    const time = Date.parse(`${value}T00:00:00Z`);
+    return Number.isFinite(time) && new Date(time).toISOString().slice(0, 10) === value ? value : null;
+  }
+  function renewableForecast(payload) {
+    const intervals = nesoRows(payload).flatMap(row => {
+      const date = typeof row?.DATE_GMT === "string" && calendarDate(row.DATE_GMT.slice(0, 10));
+      const time = row?.TIME_GMT;
+      if (!date || !/^(?:[01]\d|2[0-3]):(?:00|30)$/.test(time)) return [];
+      return [{ time: `${date}T${time}:00Z`, wind: scale(row.EMBEDDED_WIND_FORECAST), solar: scale(row.EMBEDDED_SOLAR_FORECAST) }];
+    });
+    const values = dedupe(intervals, ["time"]).sort((a, b) => instant(a.time) - instant(b.time));
+    if (!values.some(r => r.wind !== null || r.solar !== null)) throw new Error("No embedded renewables forecast values.");
+    return values;
+  }
+  function reserveOutlook(payload) {
+    const records = nesoRows(payload).filter(row => calendarDate(row?.["Publish Date"]) && calendarDate(row.Date));
+    const published = records.map(row => row["Publish Date"]).sort().at(-1);
+    const days = dedupe(records.filter(row => row["Publish Date"] === published)
+      .map(row => ({ date: row.Date, peak: scale(row["Peak Demand Forecast"]),
+        reserve: scale(row["OPMR total"]), surplus: scale(row["National Surplus"]) })), ["date"])
+      .sort((a, b) => a.date.localeCompare(b.date));
+    if (!days.some(row => row.reserve !== null || row.surplus !== null)) throw new Error("No reserve outlook values.");
+    return { published, days };
+  }
+  function imbalanceSeries(payload) {
+    const observations = rows(payload).filter(row => Number.isFinite(instant(row?.startTime)))
+      .map(row => ({ time: new Date(instant(row.startTime)).toISOString(), publishTime: row.createdDateTime,
+        buy: number(row.systemBuyPrice), sell: number(row.systemSellPrice), volume: number(row.netImbalanceVolume) }));
+    return dedupe(observations, ["time"]).filter(row => [row.buy, row.sell, row.volume].some(value => value !== null))
+      .sort((a, b) => instant(a.time) - instant(b.time));
   }
   function describeAge(time, now = Date.now(), limitMinutes = 20) {
     const value = instant(time);
@@ -138,7 +174,8 @@
       mean: nums.reduce((a, b) => a + b, 0) / nums.length } : null;
   }
   const api = { FUEL, LINKS, number, scale, rows, instant, latest, dedupe, fuelSnapshot,
-    marketSeries, gasSnapshot, historicalRows, describeAge, summary };
+    marketSeries, gasSnapshot, historicalRows, calendarDate, renewableForecast, reserveOutlook,
+    imbalanceSeries, describeAge, summary };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.GridCore = api;
 })(globalThis);

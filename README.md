@@ -2,9 +2,9 @@
 
 A self-hostable dashboard for Great Britain's electricity and gas. Download the HTML and open it. No build step, account, API key, CDN or web server is needed for the electricity dashboard.
 
-Gas and the optional Sheffield Solar estimate need the included local helper because their providers do not permit direct cross-origin browser requests. The helper uses Python's standard library, with no packages to install.
+National Gas, the Sheffield Solar PV Live estimate and the UK renewable project register need the included local helper because their providers do not permit direct cross-origin browser requests. The helper uses Python's standard library, with no packages to install.
 
-Despite the project name, the electricity coverage is **Great Britain**, not the whole UK. Northern Ireland operates in a separate electricity market. Gas coverage is National Gas's GB National Transmission System (NTS).
+Live electricity, forecasts and gas cover **Great Britain**. The project register covers **all four UK nations**, including Northern Ireland, whose live grid data is not part of GB's market. Gas coverage is National Gas's GB National Transmission System (NTS).
 
 ## Open it
 
@@ -14,7 +14,7 @@ The HTML contains all its own styles and scripts. It contacts public data provid
 
 There are no demo numbers in the dashboard. Unavailable data stays unavailable, rather than becoming zero.
 
-## Include gas
+## Open all feeds with the local helper
 
 Install Python 3.10 or later if it is not already available. On Windows, double-click **start-windows.cmd**, or run this from the extracted folder:
 
@@ -36,7 +36,7 @@ To use another port:
 python3 serve.py --port 8766
 ```
 
-Open the address printed by the helper. It serves only the generated dashboard and named public feed routes, not the contents of your disk. It binds to loopback, rejects foreign Host/Origin headers, follows no upstream redirects, limits upstream requests and response sizes, and caches successful responses for two minutes. It cannot forward arbitrary URLs. Do not expose it directly to the internet or change its binding to make it a public proxy.
+Open the address printed by the helper. It serves only the generated dashboard and named public feed routes, not the contents of your disk. It binds to loopback, rejects foreign Host/Origin headers, follows no upstream redirects and limits upstream requests and response sizes. Successful responses are cached for two minutes, or up to 24 hours for the quarterly project register. It cannot forward arbitrary URLs. Do not expose it directly to the internet or change its binding to make it a public proxy.
 
 An ordinary static web host can also serve **index.html**. That mode has the same provider restrictions as opening the file. The loopback helper is detected only on localhost/127.0.0.1.
 
@@ -45,6 +45,8 @@ An ordinary static web host can also serve **index.html**. That mode has the sam
 The electricity overview shows net metered generation, National Demand, signed cross-border flows, frequency, operational carbon intensity and the wholesale market index. Fuel categories keep CCGT and OCGT separate. All ten current interconnectors are listed, including Greenlink and Viking Link. Negative interconnector values mean exports from GB; negative pumped storage means charging.
 
 Separate panels show embedded wind and solar estimates, next-day demand, national carbon forecasts and regional carbon intensity. A historical view covers the past day, week, month or year. Day/week views use published records; month/year views aggregate available records into daily mean power. Charts have companion data tables where useful and preserve gaps rather than filling them.
+
+Grid outlook brings together indicative GB cash-out prices and net imbalance, the first 48 half-hourly embedded wind and solar forecast intervals, and NESO's latest published reserve requirements. A separate table groups quarterly renewable and battery project records by UK nation, technology and planning stage.
 
 Gas panels show NTS supply, demand and linepack, the latest few flow observations, terminal supply, individual entry points, demand by category and gas interconnector demand. Storage injections/withdrawals appear in the relevant source categories. Flow units are **million cubic metres per day (mcm/d)**; linepack uses **million cubic metres (mcm)**.
 
@@ -63,14 +65,18 @@ These are official public upstreams, not scraped copies of the reference dashboa
 | Demand outturn | Elexon, `/demand/outturn/stream` | Yes | Yes |
 | Demand forecast | Elexon, `/forecast/demand/day-ahead/latest` | Yes | Yes |
 | Wholesale market index | Elexon, `/balancing/pricing/market-index` | Yes | Yes |
+| Indicative cash-out prices and net imbalance | [Elexon system prices](https://bmrs.elexon.co.uk/system-prices), `/balancing/settlement/system-prices/{settlementDate}` | Yes | Yes |
 | National/regional carbon and forecast | [Carbon Intensity API](https://carbonintensity.org.uk/) | Yes | Yes |
 | History and embedded estimates | [NESO historical generation mix](https://www.neso.energy/data-portal/historic-generation-mix), resource `f93d1835-75bc-43e5-84ad-12472b180a98` | Yes | Yes |
+| Embedded wind and solar forecast | [NESO Embedded Wind and Solar Forecasts](https://www.neso.energy/data-portal/embedded-wind-and-solar-forecasts) | Yes | Yes |
+| GB daily reserve outlook | [NESO Daily Operational Planning Margin Requirement](https://www.neso.energy/data-portal/daily-opmr) | Yes | Yes |
+| UK wind, solar and battery project pipeline | [DESNZ Renewable Energy Planning Database](https://www.gov.uk/government/publications/renewable-energy-planning-database-quarterly-extract), latest quarterly CSV summarised by the helper | No | Yes |
 | Alternative embedded solar estimate | [Sheffield Solar PV Live](https://www.solar.sheffield.ac.uk/pvlive/), `/pvlive/api/v4/gsp/0` | No | Yes |
 | Gas flows and linepack | [National Gas Transmission Data Portal](https://data.nationalgas.com/), `/api/latest-gas-flows` | No | Yes |
 
 Elexon uses `https://data.elexon.co.uk/bmrs/api/v1/`; NESO uses `https://api.neso.energy/api/3/action/datastore_search_sql`. The source contains the full, bounded queries. The National Gas route is a public portal endpoint, **not a versioned API contract**. Its shape can change without notice; a changed response fails visibly rather than being interpreted as zero. Its existence does not grant an unrestricted data redistribution licence.
 
-The data-source research was checked on 15 December 2026. All twelve adapters returned live data in helper mode, and the ten browser-accessible feeds loaded from an actual file URL without disabling browser security. This is a dated observation, not an uptime guarantee.
+Opening the HTML enables 13 of the 16 feed adapters. The helper enables all 16. For live Northern Ireland figures, see the [Smart Grid Dashboard](https://www.smartgriddashboard.com/ni/). [DESNZ Energy Trends electricity statistics](https://www.gov.uk/government/statistics/electricity-section-5-energy-trends) and [NESO constraint costs and volumes](https://www.neso.energy/data-portal/constraint-breakdown) provide further detail outside the dashboard.
 
 ## Definitions and duplicate handling
 
@@ -88,6 +94,12 @@ Batteries remain inside Elexon's **Other** category. We do not add derived batte
 
 The wholesale panel prefers APX where traded volume exists, otherwise a traded N2EX observation. It never adds or averages the indices. Valid negative and zero prices are retained, but a zero-volume placeholder is not treated as a trade. Wholesale £/MWh is not a household tariff.
 
+Indicative [imbalance prices](https://www.elexon.co.uk/bsc/settlement/imbalance-pricing/) are separate from that market index. The latest revision wins for each settlement interval. The panel shows one price when buy and sell match across the day and two series when they differ. If today's UK settlement date has no published rows yet, it shows yesterday's dated data. Net imbalance is measured in MWh per half-hour, with positive values for a short system and negative values for a long system.
+
+The embedded wind and solar forecast is separate from the generation already measured or estimated. The daily reserve outlook uses one publication at a time. Its peak demand forecast, required reserve above demand and national surplus are separate published figures, not a live safety assessment.
+
+The quarterly register shows recorded power capacity by stage for onshore wind, offshore wind, solar PV and batteries. It generally covers projects above 150 kW (the threshold was 1 MW until 2021). Each reference ID is counted once using its latest dated record; conflicting records with the same revision date are excluded. Rows without a capacity still count as records, and are flagged so partial GW totals are not mistaken for complete ones. Battery power capacity is not storage energy in GWh. The helper exports aggregate figures only, with no names or site locations.
+
 National carbon distinguishes estimated actual from forecast, including when actual is not yet published. Regional figures are forecasts and include overlapping aggregate regions; do not sum them. These operational estimates are not lifecycle emissions or contractual supplier disclosures.
 
 Electricity observation timestamps are interpreted as UTC and displayed in Europe/London, including BST changes. National Gas's response supplies a portal publication clock without a timezone offset. We reproduce it unchanged rather than guess through a clock change. Its quality flags are also reproduced unchanged. Gas terminal and entry-point tables overlap and must not be added together. Linepack is gas in transmission pipes, not total stored gas or days of supply.
@@ -100,7 +112,9 @@ The code is MIT-licensed. That licence does **not** relicense provider data, bra
 
 Contains BMRS data © Elexon Limited copyright and database right. See [Elexon's API documentation](https://bmrs.elexon.co.uk/api-documentation/introduction) for its current data terms.
 
-**Supported by National Energy SO Open Data.** The selected historical dataset declares the [NESO Open Data Licence](https://www.neso.energy/data-portal/neso-open-licence). Carbon data has [separate terms](https://github.com/carbon-intensity/terms/).
+**Supported by National Energy SO Open Data.** The selected generation, embedded forecast and reserve outlook datasets declare the [NESO Open Data Licence](https://www.neso.energy/data-portal/neso-open-licence). Carbon data has [separate terms](https://github.com/carbon-intensity/terms/).
+
+Contains public sector information from the [DESNZ Renewable Energy Planning Database](https://www.gov.uk/government/publications/renewable-energy-planning-database-quarterly-extract), licensed under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/). Data is summarised by nation, technology and planning stage.
 
 PV Live data is by [Sheffield Solar](https://www.solar.sheffield.ac.uk/pvlive/), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The dashboard converts MW to GW for display and does not change the underlying estimates.
 

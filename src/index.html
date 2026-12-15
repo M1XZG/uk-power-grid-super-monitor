@@ -20,7 +20,7 @@
   <div class="header-actions"><label>Appearance <select id="theme"><option value="auto">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
     <button id="refresh" type="button">Refresh data</button></div>
 </header>
-<nav aria-label="Dashboard sections"><a href="#overview">Overview</a><a href="#electricity">Electricity</a><a href="#carbon">Carbon</a><a href="#history">History</a><a href="#gas">Gas</a><a href="#sources">Sources &amp; settings</a></nav>
+<nav aria-label="Dashboard sections"><a href="#overview">Overview</a><a href="#electricity">Electricity</a><a href="#carbon">Carbon</a><a href="#history">History</a><a href="#outlook">Grid outlook</a><a href="#gas">Gas</a><a href="#sources">Sources &amp; settings</a></nav>
 <main id="main">
   <section id="overview" aria-labelledby="overview-title">
     <div class="section-heading"><div><p class="eyebrow">THE BIG PICTURE</p><h2 id="overview-title">The grid at a glance</h2></div><p id="status" role="status" class="muted">Waiting for public feeds...</p></div>
@@ -50,6 +50,15 @@
     <div class="section-heading"><div><p class="eyebrow">STEP BACK</p><h2 id="history-title">Generation through time</h2></div><label>Window <select id="range"><option value="1">Past day</option><option value="7">Past week</option><option value="30">Past month</option><option value="365">Past year</option></select></label></div>
     <article class="panel"><div id="historyChart">Loading historical mix...</div><p class="note">NESO historical mix includes embedded wind and solar. The source applies data cleansing and seasonal reconstruction, and clips net-negative values to zero. Month/year views show daily mean power, not accumulated energy. This dashboard does not interpolate missing records.</p></article>
   </section>
+  <section id="outlook" aria-labelledby="outlook-title">
+    <div class="section-heading"><div><p class="eyebrow">BALANCING AND BUILD-OUT</p><h2 id="outlook-title">Grid outlook &amp; project pipeline</h2></div></div>
+    <div class="grid">
+      <article class="panel"><h3>GB imbalance price</h3><div id="imbalance">Loading Elexon settlement data...</div><p class="note">Indicative cash-out prices for the latest settlement day with data. They settle differences between contracted and actual energy and are separate from the wholesale market index above. Positive net imbalance means the GB system was short in that half-hour; negative means it was long.</p></article>
+      <article class="panel"><h3>GB embedded wind &amp; solar forecast</h3><div id="renewableForecast">Loading NESO forecasts...</div><p class="note">The first 48 published half-hour forecast intervals for generation connected to distribution networks. Forecasts are not added to live generation.</p></article>
+      <article class="panel wide"><h3>GB reserve requirements</h3><div id="reserve">Loading NESO planning outlook...</div><p class="note">NESO's latest outlook shows the reserve required above forecast demand and the published national surplus. This is a planning forecast, not an outage warning or a guarantee of available power.</p></article>
+      <article class="panel wide"><h3>UK renewables &amp; battery projects</h3><div id="repd">Loading the quarterly DESNZ register...</div><p class="note">Optional helper required. The register covers selected solar, wind and battery projects in all four UK nations. The figures show recorded rated power (GW), not electrical output or battery storage capacity (GWh). Projects awaiting construction are not guaranteed to be built. Missing capacities are counted but not estimated.</p></article>
+    </div>
+  </section>
   <section id="gas" aria-labelledby="gas-title">
     <div class="section-heading"><div><p class="eyebrow">NATIONAL TRANSMISSION SYSTEM</p><h2 id="gas-title">Gas supply, demand &amp; storage flows</h2></div><span class="tag">Optional helper required for browser-blocked feeds</span></div>
     <article class="panel"><div id="gasSummary">Connecting to National Gas...</div><p class="note">Flow rates use million cubic metres per day (mcm/d). Linepack is gas physically in the transmission pipes, in mcm, not national storage inventory or days of supply.</p></article>
@@ -58,7 +67,7 @@
   <section id="sources" aria-labelledby="sources-title">
     <div class="section-heading"><div><p class="eyebrow">NOTHING HIDDEN</p><h2 id="sources-title">Sources, definitions &amp; settings</h2></div></div>
     <div class="grid">
-      <article class="panel"><h3>Connection</h3><p>Double-click this HTML for browser-accessible feeds. For solar and gas, run the bundled Python helper and open its local dashboard. No account, API key or external proxy is required.</p>
+      <article class="panel"><h3>Connection</h3><p>Double-click this HTML for browser-accessible feeds. For PV Live, gas and the renewable project register, run the bundled Python helper and open its local dashboard. No account, API key or external proxy is required.</p>
         <pre><code>python3 serve.py</code></pre><p><a href="http://127.0.0.1:8765/">Open local helper dashboard</a></p>
         <label><input id="autoRefresh" type="checkbox" checked> Refresh every five minutes while visible</label>
         <p class="note">Refresh pauses in background tabs. Provider failures do not blank working panels. Last successful responses are cached locally where browser storage is available and always retain their original observation times.</p>
@@ -71,6 +80,8 @@
         <p>Fuel mix, carbon, demand and forecasts have different definitions and publication times. We label them separately rather than force a misleading balance from asynchronous observations.</p>
       </article>
       <article class="panel wide"><h3>Feed health</h3><div id="feedHealth"></div></article>
+      <article class="panel wide"><h3>Further grid data</h3><p>For more detail, see the <a href="https://www.smartgriddashboard.com/ni/">Northern Ireland Smart Grid Dashboard</a>, <a href="https://www.gov.uk/government/statistics/electricity-section-5-energy-trends">DESNZ Energy Trends electricity statistics</a> and <a href="https://www.neso.energy/data-portal/constraint-breakdown">NESO constraint costs and volumes</a>. These are reference links, not feeds combined with the dashboard's GB totals.</p>
+        <p>Contains public sector information from the <a href="https://www.gov.uk/government/publications/renewable-energy-planning-database-quarterly-extract">DESNZ Renewable Energy Planning Database</a>, licensed under the <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/">Open Government Licence v3.0</a>. Project records are summarised by country, technology and planning stage.</p></article>
       <article class="panel wide"><h3>Attribution &amp; inspiration</h3><p>Contains BMRS data © Elexon Limited copyright and database right. Supported by National Energy SO Open Data, under the <a href="https://www.neso.energy/data-portal/neso-open-licence">NESO Open Data Licence</a>. Carbon data: <a href="https://github.com/carbon-intensity/terms/">Carbon Intensity API terms</a>. Solar estimates: <a href="https://www.solar.sheffield.ac.uk/pvlive/">Sheffield Solar PV Live</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Gas: <a href="https://data.nationalgas.com/">National Gas Transmission Data Portal</a>, subject to <a href="https://www.nationalgas.com/our-policies/terms-and-conditions">National Gas terms</a>. No endorsement is implied.</p>
         <p>Inspired by <a href="https://www.gridwatch.templar.co.uk/">Gridwatch Templar</a>, <a href="https://www.energydashboard.co.uk/live">Energy Dashboard</a>, <a href="https://grid.iamkate.com/">Kate Morley's National Grid: Live</a>, <a href="https://energymix.uk/">EnergyMix</a> and <a href="https://gridwatch.co.uk/">Gridwatch.co.uk</a>. This is an independent implementation, not a combination of their code or a scraper of their pages.</p>
         <p>Source code and limitations: <a href="https://github.com/M1XZG/uk-power-grid-super-monitor">GitHub repository</a>. Data can be delayed, revised or incomplete. No analytics, cookies, external fonts or third-party scripts.</p>
