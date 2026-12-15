@@ -14,7 +14,7 @@ function fixture(url) {
     fuelType, generation: ({ WIND: 10000, CCGT: 5000, PS: -500, INTFR: -1000 })[fuelType] ?? 0, startTime: now
   })) };
   if (url.pathname.endsWith("/frequency")) return { data: [
-    { measurementTime: now, frequency: 49.98 }, { measurementTime: future, frequency: 50.01 }
+    { measurementTime: now, frequency: 49.987 }, { measurementTime: future, frequency: 50.013 }
   ] };
   if (url.pathname.endsWith("/demand/outturn/stream")) return { data: [
     { startTime: now, initialDemandOutturn: 16000, initialTransmissionSystemDemandOutturn: null }
@@ -65,6 +65,22 @@ test("standalone file mode, partial failure, snapshot replay and narrow-screen a
     assert.match(await page.locator("#gasSummary").innerText(), /optional local helper/);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     assert.equal(await page.locator('.table-wrapper:not([tabindex="0"])').count(), 0);
+    assert.ok(await page.locator("svg.chart .chart-area").count() > 0);
+    assert.ok(await page.locator("svg.chart .chart-point").count() > 0);
+    assert.equal(await page.locator("#frequency svg.chart").getAttribute("role"), "img");
+    const frequencyPath = await page.locator("#frequency .chart-line").getAttribute("d");
+    assert.equal((frequencyPath.match(/M/g) || []).length, 2, "gaps must not be joined");
+    assert.equal(await page.locator("#frequency .chart-point").count(), 2, "isolated observations remain visible");
+    await page.locator("#frequency details summary").click();
+    assert.match(await page.locator("#frequency table").innerText(), /49\.987/);
+    assert.match(await page.locator("#frequency table").innerText(), /50\.013/);
+    assert.match(await page.locator("#embedded").innerText(), /Unavailable/);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    assert.equal(await page.locator(".chart-plot").first().evaluate(el => getComputedStyle(el).animationName), "none");
+    assert.equal(await page.locator(".bar-fill").first().evaluate(el => getComputedStyle(el).animationName), "none");
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    assert.equal(await page.locator(".chart-plot").first().evaluate(el => getComputedStyle(el).animationName), "chart-appear");
+    assert.equal(await page.locator(".bar-fill").first().evaluate(el => getComputedStyle(el).animationName), "chart-appear");
     await page.locator("#theme").selectOption("auto");
     await page.emulateMedia({ colorScheme: "dark" });
     const dark = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--bg"));

@@ -10,7 +10,7 @@
   const colours = ["#36a89a", "#dc9245", "#a38ae3", "#e7b73e", "#6f8ed9", "#83a44c"];
   const ageLimits = { fuel: 20, frequency: 5, demand: 90, price: 90, intensity: 90,
     regions: 90, embedded: 240, solar: 90, history: 240, carbonForecast: 90, demandForecast: 120 };
-  let busy = false, snapshot = false, historyRequest = 0;
+  let busy = false, snapshot = false, historyRequest = 0, chartId = 0;
   const fmt = (value, digits = 1) => C.number(value) === null ? "Unavailable" :
     Number(value).toLocaleString("en-GB", { maximumFractionDigits: digits, minimumFractionDigits: digits });
   const ukTime = value => {
@@ -56,15 +56,15 @@
     t.append(caption, head, body); wrapper.append(t); return wrapper;
   }
   function chart(title, series, unit, options = {}) {
-    const area = node("div"), svgNS = "http://www.w3.org/2000/svg";
+    const area = node("div", null, "chart-container"), svgNS = "http://www.w3.org/2000/svg";
     const svg = document.createElementNS(svgNS, "svg");
     svg.setAttribute("viewBox", "0 0 640 220"); svg.classList.add("chart");
     svg.setAttribute("role", "img"); svg.setAttribute("aria-label", title);
-    const create = (tag, attrs, text) => {
+    const create = (tag, attrs, text, parent = svg) => {
       const el = document.createElementNS(svgNS, tag);
       Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, v));
       if (text !== undefined) el.textContent = text;
-      svg.append(el); return el;
+      parent.append(el); return el;
     };
     create("title", {}, title);
     const points = series.flatMap(s => s.points).filter(p => Number.isFinite(p.x) && C.number(p.y) !== null);
@@ -76,19 +76,48 @@
     const y = v => 175 - (v - ymin) / spread * 155;
     for (let i = 0; i <= 4; i++) {
       const value = ymin + spread * i / 4;
-      create("line", { x1: 55, x2: 625, y1: y(value), y2: y(value), class: "grid-line" });
+      create("line", { x1: 55, x2: 625, y1: y(value), y2: y(value),
+        class: Math.abs(value) < spread / 1000 ? "grid-line zero-line" : "grid-line" });
       create("text", { x: 48, y: y(value) + 4, "text-anchor": "end" }, fmt(value, options.digits ?? 1));
     }
+    const plot = create("g", { class: "chart-plot" });
+    const gradientId = `chart-gradient-${++chartId}`;
+    if (series.length === 1) {
+      const defs = create("defs", {});
+      const gradient = create("linearGradient", { id: gradientId, x1: "0", x2: "0", y1: "0", y2: "1" }, null, defs);
+      create("stop", { offset: "0%", "stop-color": series[0].colour || colours[0], "stop-opacity": ".24" }, null, gradient);
+      create("stop", { offset: "100%", "stop-color": series[0].colour || colours[0], "stop-opacity": ".01" }, null, gradient);
+    }
     series.forEach((s, i) => {
-      let path = "", lastX = null;
+      let segment = [], segments = [];
       for (const p of s.points) {
-        if (!Number.isFinite(p.x) || C.number(p.y) === null) { lastX = null; continue; }
-        const gap = lastX === null || (options.gap && p.x - lastX > options.gap);
-        path += `${gap ? "M" : "L"}${x(p.x).toFixed(2)},${y(p.y).toFixed(2)} `;
-        lastX = p.x;
+        if (!Number.isFinite(p.x) || C.number(p.y) === null) {
+          if (segment.length) segments.push(segment);
+          segment = []; continue;
+        }
+        if (segment.length && options.gap && p.x - segment.at(-1).x > options.gap) {
+          segments.push(segment); segment = [];
+        }
+        segment.push({ x: p.x, y: Number(p.y) });
       }
-      create("path", { d: path, fill: "none", stroke: s.colour || colours[i % colours.length],
-        "stroke-width": 2, "stroke-linejoin": "round" });
+      if (segment.length) segments.push(segment);
+      const colour = s.colour || colours[i % colours.length];
+      const point = p => `${x(p.x).toFixed(2)},${y(p.y).toFixed(2)}`;
+      const path = segments.map(part => "M" + part.map(point).join(" L")).join(" ");
+      if (series.length === 1) {
+        const baseline = y(Math.max(ymin, Math.min(0, ymax))).toFixed(2);
+        const fills = segments.filter(part => part.length > 1).map(part =>
+          `M${x(part[0].x).toFixed(2)},${baseline} L${part.map(point).join(" L")} L${x(part.at(-1).x).toFixed(2)},${baseline} Z`);
+        create("path", { d: fills.join(" "), fill: `url(#${gradientId})`, class: "chart-area" }, null, plot);
+      }
+      const line = { d: path, fill: "none", stroke: colour, class: "chart-line" };
+      if (series.length > 1 && i > 0) line["stroke-dasharray"] = ["", "8 3", "2 3", "10 3 2 3", "5 3", "2 3 8 3"][i % 6];
+      create("path", line, null, plot);
+      const markers = segments.filter(part => part.length === 1).map(part => part[0]);
+      const last = segments.at(-1)?.at(-1);
+      if (last && !markers.includes(last)) markers.push(last);
+      markers.forEach(p => create("circle", { cx: x(p.x), cy: y(p.y), r: 3.5,
+        fill: colour, class: "chart-point" }, null, plot));
     });
     const label = value => options.labels ? options.labels[value] || "" :
       new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short",
@@ -100,9 +129,17 @@
     const legend = node("div", null, "chart-legend");
     series.forEach((s, i) => {
       const item = node("span"), swatch = node("span", null, "legend-swatch");
-      swatch.style.backgroundColor = s.colour || colours[i % colours.length]; item.append(swatch, s.name); legend.append(item);
+      swatch.style.backgroundColor = s.colour || colours[i % colours.length];
+      const last = [...s.points].reverse().find(p => Number.isFinite(p.x) && C.number(p.y) !== null);
+      item.append(swatch, s.name, last ? ` · ${fmt(last.y, options.tableDigits ?? options.digits ?? 1)} ${unit}` : " · unavailable");
+      legend.append(item);
     });
     area.append(legend);
+    const dataRows = series.flatMap(s => s.points.map(p => [
+      s.name, Number.isFinite(p.x) ? (options.labels ? options.labels[p.x] || String(p.x) : ukTime(new Date(p.x).toISOString())) : "Time unavailable",
+      fmt(p.y, options.tableDigits ?? options.digits ?? 1)
+    ]));
+    area.append(detailsTable(`View ${title.toLowerCase()} data`, ["Series", options.labels ? "Portal time" : "UK time", unit], dataRows));
     return area;
   }
   function detailsTable(label, headings, values) {
@@ -167,7 +204,7 @@
       const el = target("frequency");
       el.append(metric(last.frequency, "Hz", 3), chart("Recent grid frequency", [{
         name: "Frequency", points: values.map(r => ({ x: C.instant(r.measurementTime), y: r.frequency }))
-      }], "Hz", { zero: false, digits: 2, gap: 120000 }),
+      }], "Hz", { zero: false, digits: 2, tableDigits: 3, gap: 120000 }),
       source("frequency", "Elexon frequency", last.measurementTime, ELEXON + "system/frequency"));
       const summary = C.summary(values.map(r => r.frequency));
       el.append(node("p", `Observed range ${fmt(summary.min, 3)}–${fmt(summary.max, 3)} Hz.`, "note"));
@@ -203,7 +240,7 @@
       const values = C.marketSeries(payload), last = values.at(-1), el = target("price");
       if (!last) throw new Error("No market index with positive traded volume.");
       el.append(metric(last.value, "£/MWh", 2),
-        chart("Wholesale market index", [{ name: "Market index", points: values.map(r => ({ x: C.instant(r.time), y: r.value })) }], "£/MWh", { gap: 3600000 }),
+        chart("Wholesale market index", [{ name: "Market index", points: values.map(r => ({ x: C.instant(r.time), y: r.value })) }], "£/MWh", { tableDigits: 2, gap: 3600000 }),
         source("price", `Elexon market index · ${last.provider}`, last.time, ELEXON + "balancing/pricing/market-index"),
         detailsTable("Price observations", ["UK observation time", "Provider", "£/MWh"], values.map(r => [ukTime(r.time), r.provider, fmt(r.value, 2)])));
       return values;
@@ -249,7 +286,7 @@
         ["NUCLEAR", "Nuclear"], ["SOLAR", "Solar"], ["IMPORTS", "Imports (negative clipped)"]];
       el.append(chart("Historical generation mix", fields.map(([field, name]) => ({ name,
         points: values.map(r => ({ x: C.instant(r.DATETIME), y: C.number(r[field]) === null ? null : Number(r[field]) / 1000 }))
-      })), "GW", { gap: long ? 129600000 : 5400000 }));
+      })), "GW", { tableDigits: 3, gap: long ? 129600000 : 5400000 }));
       const latest = values.at(-1);
       el.append(source("history", "NESO historical generation mix", latest.DATETIME,
         "https://www.neso.energy/data-portal/historic-generation-mix"),
@@ -291,7 +328,7 @@
       el.append(chart("Recent NTS flow rates", ["supply", "demand"].map((key, i) => ({
         name: key === "supply" ? "Supply" : "Demand", colour: colours[i],
         points: data.history.map((r, x) => ({ x, y: r[key] }))
-      })), "mcm/d", { labels: Object.fromEntries(data.history.map((r, i) => [i, r.time])) }));
+      })), "mcm/d", { tableDigits: 2, labels: Object.fromEntries(data.history.map((r, i) => [i, r.time])) }));
       const tables = target("gasTables");
       data.groups.forEach(group => {
         const card = node("article", null, "panel");
