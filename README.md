@@ -50,7 +50,7 @@ Gas panels show NTS supply, demand and linepack, the latest few flow observation
 
 Each feed has its own status, retrieval time and source/observation label. Automatic refresh runs every five minutes while the tab is visible, with at most four requests in flight. Failed providers do not erase working feeds. You can export the current responses as JSON and import them later. Importing pauses live refresh and clearly labels the dashboard as a snapshot.
 
-The interface supports narrow screens, keyboard-scrollable tables, light/dark/system appearance and reduced-motion preferences. There are no analytics, cookies, external fonts or third-party runtime scripts.
+The interface supports narrow screens, keyboard-scrollable chart data tables, light/dark/system appearance and reduced-motion preferences. Charts and generation bars fade in briefly when data loads; they stay static when reduced motion is enabled. There are no analytics, cookies, external fonts or third-party runtime scripts.
 
 ## Sources and availability
 
