@@ -77,6 +77,14 @@ test("standalone file mode, partial failure, snapshot replay and narrow-screen a
     });
     await page.goto(file);
     await page.waitForFunction(() => !document.querySelector("#refresh").disabled);
+    const icon = await page.locator('link[rel="icon"]').evaluate(async link => {
+      const image = new Image();
+      image.src = link.href;
+      await image.decode();
+      return { protocol: new URL(link.href).protocol, width: image.naturalWidth };
+    });
+    assert.equal(icon.protocol, "data:");
+    assert.ok([16, 32, 48].includes(icon.width));
     assert.match(await page.locator("#status").innerText(), /13\/16 feeds/);
     assert.match(await page.locator("#kpis").innerText(), /14\.5 GW/);
     assert.match(await page.locator("#demand").innerText(), /Transmission System Demand: Unavailable/);

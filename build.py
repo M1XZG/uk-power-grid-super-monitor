@@ -1,6 +1,7 @@
 """Bundle the dependency-free source into one directly openable HTML file."""
 
 import argparse
+from base64 import b64encode
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -8,6 +9,8 @@ ROOT = Path(__file__).resolve().parent
 
 def build():
     text = (ROOT / "src/index.html").read_text(encoding="utf-8")
+    icon = b64encode((ROOT / "favicon.ico").read_bytes()).decode("ascii")
+    text = text.replace("/* FAVICON */", icon)
     for token, name in (("STYLES", "style.css"), ("CORE", "core.js"), ("APP", "app.js")):
         text = text.replace(f"/* {token} */", (ROOT / "src" / name).read_text(encoding="utf-8"))
     return text

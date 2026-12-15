@@ -221,7 +221,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Content-Security-Policy",
                          "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
-                         "connect-src 'self'; img-src 'self' blob:; base-uri 'none'; "
+                         "connect-src 'self'; img-src 'self' blob: data:; base-uri 'none'; "
                          "frame-ancestors 'none'; form-action 'none'")
         self.end_headers()
         self.wfile.write(content)
