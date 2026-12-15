@@ -54,6 +54,14 @@ Each feed has its own status, retrieval time and source/observation label. Autom
 
 The interface supports narrow screens, keyboard-scrollable chart data tables, light/dark/system appearance and reduced-motion preferences. Charts and generation bars fade in briefly when data loads; they stay static when reduced motion is enabled. There are no analytics, cookies, external fonts or third-party runtime scripts.
 
+## Screenshots
+
+Captured on 15 December 2026 with the local helper. The figures show what the feeds reported at the time.
+
+![Dark-mode overview with GB electricity indicators, a generation mix bar chart and cross-border flows](docs/screenshots/overview.png)
+
+![Light-mode Grid outlook with imbalance price and wind and solar forecast charts, plus reserve and renewable project tables](docs/screenshots/grid-outlook.png)
+
 ## Sources and availability
 
 These are official public upstreams, not scraped copies of the reference dashboards. Availability and browser CORS policies can change.
