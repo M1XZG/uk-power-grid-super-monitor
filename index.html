@@ -122,7 +122,7 @@ code { overflow-wrap: anywhere; }
   <div class="header-actions"><label>Appearance <select id="theme"><option value="auto">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
     <button id="refresh" type="button">Refresh data</button></div>
 </header>
-<nav aria-label="Dashboard sections"><a href="#overview">Overview</a><a href="#electricity">Electricity</a><a href="#carbon">Carbon</a><a href="#history">History</a><a href="#gas">Gas</a><a href="#sources">Sources &amp; settings</a></nav>
+<nav aria-label="Dashboard sections"><a href="#overview">Overview</a><a href="#electricity">Electricity</a><a href="#carbon">Carbon</a><a href="#history">History</a><a href="#outlook">Grid outlook</a><a href="#gas">Gas</a><a href="#sources">Sources &amp; settings</a></nav>
 <main id="main">
   <section id="overview" aria-labelledby="overview-title">
     <div class="section-heading"><div><p class="eyebrow">THE BIG PICTURE</p><h2 id="overview-title">The grid at a glance</h2></div><p id="status" role="status" class="muted">Waiting for public feeds...</p></div>
@@ -152,6 +152,15 @@ code { overflow-wrap: anywhere; }
     <div class="section-heading"><div><p class="eyebrow">STEP BACK</p><h2 id="history-title">Generation through time</h2></div><label>Window <select id="range"><option value="1">Past day</option><option value="7">Past week</option><option value="30">Past month</option><option value="365">Past year</option></select></label></div>
     <article class="panel"><div id="historyChart">Loading historical mix...</div><p class="note">NESO historical mix includes embedded wind and solar. The source applies data cleansing and seasonal reconstruction, and clips net-negative values to zero. Month/year views show daily mean power, not accumulated energy. This dashboard does not interpolate missing records.</p></article>
   </section>
+  <section id="outlook" aria-labelledby="outlook-title">
+    <div class="section-heading"><div><p class="eyebrow">BALANCING AND BUILD-OUT</p><h2 id="outlook-title">Grid outlook &amp; project pipeline</h2></div></div>
+    <div class="grid">
+      <article class="panel"><h3>GB imbalance price</h3><div id="imbalance">Loading Elexon settlement data...</div><p class="note">Indicative cash-out prices for the latest settlement day with data. They settle differences between contracted and actual energy and are separate from the wholesale market index above. Positive net imbalance means the GB system was short in that half-hour; negative means it was long.</p></article>
+      <article class="panel"><h3>GB embedded wind &amp; solar forecast</h3><div id="renewableForecast">Loading NESO forecasts...</div><p class="note">The first 48 published half-hour forecast intervals for generation connected to distribution networks. Forecasts are not added to live generation.</p></article>
+      <article class="panel wide"><h3>GB reserve requirements</h3><div id="reserve">Loading NESO planning outlook...</div><p class="note">NESO's latest outlook shows the reserve required above forecast demand and the published national surplus. This is a planning forecast, not an outage warning or a guarantee of available power.</p></article>
+      <article class="panel wide"><h3>UK renewables &amp; battery projects</h3><div id="repd">Loading the quarterly DESNZ register...</div><p class="note">Optional helper required. The register covers selected solar, wind and battery projects in all four UK nations. The figures show recorded rated power (GW), not electrical output or battery storage capacity (GWh). Projects awaiting construction are not guaranteed to be built. Missing capacities are counted but not estimated.</p></article>
+    </div>
+  </section>
   <section id="gas" aria-labelledby="gas-title">
     <div class="section-heading"><div><p class="eyebrow">NATIONAL TRANSMISSION SYSTEM</p><h2 id="gas-title">Gas supply, demand &amp; storage flows</h2></div><span class="tag">Optional helper required for browser-blocked feeds</span></div>
     <article class="panel"><div id="gasSummary">Connecting to National Gas...</div><p class="note">Flow rates use million cubic metres per day (mcm/d). Linepack is gas physically in the transmission pipes, in mcm, not national storage inventory or days of supply.</p></article>
@@ -160,7 +169,7 @@ code { overflow-wrap: anywhere; }
   <section id="sources" aria-labelledby="sources-title">
     <div class="section-heading"><div><p class="eyebrow">NOTHING HIDDEN</p><h2 id="sources-title">Sources, definitions &amp; settings</h2></div></div>
     <div class="grid">
-      <article class="panel"><h3>Connection</h3><p>Double-click this HTML for browser-accessible feeds. For solar and gas, run the bundled Python helper and open its local dashboard. No account, API key or external proxy is required.</p>
+      <article class="panel"><h3>Connection</h3><p>Double-click this HTML for browser-accessible feeds. For PV Live, gas and the renewable project register, run the bundled Python helper and open its local dashboard. No account, API key or external proxy is required.</p>
         <pre><code>python3 serve.py</code></pre><p><a href="http://127.0.0.1:8765/">Open local helper dashboard</a></p>
         <label><input id="autoRefresh" type="checkbox" checked> Refresh every five minutes while visible</label>
         <p class="note">Refresh pauses in background tabs. Provider failures do not blank working panels. Last successful responses are cached locally where browser storage is available and always retain their original observation times.</p>
@@ -173,6 +182,8 @@ code { overflow-wrap: anywhere; }
         <p>Fuel mix, carbon, demand and forecasts have different definitions and publication times. We label them separately rather than force a misleading balance from asynchronous observations.</p>
       </article>
       <article class="panel wide"><h3>Feed health</h3><div id="feedHealth"></div></article>
+      <article class="panel wide"><h3>Further grid data</h3><p>For more detail, see the <a href="https://www.smartgriddashboard.com/ni/">Northern Ireland Smart Grid Dashboard</a>, <a href="https://www.gov.uk/government/statistics/electricity-section-5-energy-trends">DESNZ Energy Trends electricity statistics</a> and <a href="https://www.neso.energy/data-portal/constraint-breakdown">NESO constraint costs and volumes</a>. These are reference links, not feeds combined with the dashboard's GB totals.</p>
+        <p>Contains public sector information from the <a href="https://www.gov.uk/government/publications/renewable-energy-planning-database-quarterly-extract">DESNZ Renewable Energy Planning Database</a>, licensed under the <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/">Open Government Licence v3.0</a>. Project records are summarised by country, technology and planning stage.</p></article>
       <article class="panel wide"><h3>Attribution &amp; inspiration</h3><p>Contains BMRS data © Elexon Limited copyright and database right. Supported by National Energy SO Open Data, under the <a href="https://www.neso.energy/data-portal/neso-open-licence">NESO Open Data Licence</a>. Carbon data: <a href="https://github.com/carbon-intensity/terms/">Carbon Intensity API terms</a>. Solar estimates: <a href="https://www.solar.sheffield.ac.uk/pvlive/">Sheffield Solar PV Live</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Gas: <a href="https://data.nationalgas.com/">National Gas Transmission Data Portal</a>, subject to <a href="https://www.nationalgas.com/our-policies/terms-and-conditions">National Gas terms</a>. No endorsement is implied.</p>
         <p>Inspired by <a href="https://www.gridwatch.templar.co.uk/">Gridwatch Templar</a>, <a href="https://www.energydashboard.co.uk/live">Energy Dashboard</a>, <a href="https://grid.iamkate.com/">Kate Morley's National Grid: Live</a>, <a href="https://energymix.uk/">EnergyMix</a> and <a href="https://gridwatch.co.uk/">Gridwatch.co.uk</a>. This is an independent implementation, not a combination of their code or a scraper of their pages.</p>
         <p>Source code and limitations: <a href="https://github.com/M1XZG/uk-power-grid-super-monitor">GitHub repository</a>. Data can be delayed, revised or incomplete. No analytics, cookies, external fonts or third-party scripts.</p>
@@ -302,12 +313,48 @@ code { overflow-wrap: anywhere; }
       }))
     };
   }
-  function historicalRows(payload) {
+  function nesoRows(payload) {
     if (payload?.success !== true || !Array.isArray(payload.result?.records)) {
-      throw new Error("NESO did not return historical records.");
+      throw new Error("NESO did not return records.");
     }
-    return dedupe(payload.result.records, ["DATETIME"]).sort((a, b) =>
+    return payload.result.records;
+  }
+  function historicalRows(payload) {
+    return dedupe(nesoRows(payload), ["DATETIME"]).sort((a, b) =>
       instant(a.DATETIME) - instant(b.DATETIME));
+  }
+  function calendarDate(value) {
+    if (typeof value !== "string" || !/^\d{4}-\d\d-\d\d$/.test(value)) return null;
+    const time = Date.parse(`${value}T00:00:00Z`);
+    return Number.isFinite(time) && new Date(time).toISOString().slice(0, 10) === value ? value : null;
+  }
+  function renewableForecast(payload) {
+    const intervals = nesoRows(payload).flatMap(row => {
+      const date = typeof row?.DATE_GMT === "string" && calendarDate(row.DATE_GMT.slice(0, 10));
+      const time = row?.TIME_GMT;
+      if (!date || !/^(?:[01]\d|2[0-3]):(?:00|30)$/.test(time)) return [];
+      return [{ time: `${date}T${time}:00Z`, wind: scale(row.EMBEDDED_WIND_FORECAST), solar: scale(row.EMBEDDED_SOLAR_FORECAST) }];
+    });
+    const values = dedupe(intervals, ["time"]).sort((a, b) => instant(a.time) - instant(b.time));
+    if (!values.some(r => r.wind !== null || r.solar !== null)) throw new Error("No embedded renewables forecast values.");
+    return values;
+  }
+  function reserveOutlook(payload) {
+    const records = nesoRows(payload).filter(row => calendarDate(row?.["Publish Date"]) && calendarDate(row.Date));
+    const published = records.map(row => row["Publish Date"]).sort().at(-1);
+    const days = dedupe(records.filter(row => row["Publish Date"] === published)
+      .map(row => ({ date: row.Date, peak: scale(row["Peak Demand Forecast"]),
+        reserve: scale(row["OPMR total"]), surplus: scale(row["National Surplus"]) })), ["date"])
+      .sort((a, b) => a.date.localeCompare(b.date));
+    if (!days.some(row => row.reserve !== null || row.surplus !== null)) throw new Error("No reserve outlook values.");
+    return { published, days };
+  }
+  function imbalanceSeries(payload) {
+    const observations = rows(payload).filter(row => Number.isFinite(instant(row?.startTime)))
+      .map(row => ({ time: new Date(instant(row.startTime)).toISOString(), publishTime: row.createdDateTime,
+        buy: number(row.systemBuyPrice), sell: number(row.systemSellPrice), volume: number(row.netImbalanceVolume) }));
+    return dedupe(observations, ["time"]).filter(row => [row.buy, row.sell, row.volume].some(value => value !== null))
+      .sort((a, b) => instant(a.time) - instant(b.time));
   }
   function describeAge(time, now = Date.now(), limitMinutes = 20) {
     const value = instant(time);
@@ -322,7 +369,8 @@ code { overflow-wrap: anywhere; }
       mean: nums.reduce((a, b) => a + b, 0) / nums.length } : null;
   }
   const api = { FUEL, LINKS, number, scale, rows, instant, latest, dedupe, fuelSnapshot,
-    marketSeries, gasSnapshot, historicalRows, describeAge, summary };
+    marketSeries, gasSnapshot, historicalRows, calendarDate, renewableForecast, reserveOutlook,
+    imbalanceSeries, describeAge, summary };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.GridCore = api;
 })(globalThis);
@@ -334,11 +382,19 @@ code { overflow-wrap: anywhere; }
   const state = new Map(), health = new Map();
   const helper = /^https?:$/.test(location.protocol) && ["127.0.0.1", "localhost"].includes(location.hostname);
   const RESOURCE = "f93d1835-75bc-43e5-84ad-12472b180a98";
+  const RENEWABLE_FORECAST = "db6c038f-98af-4570-ab60-24d71ebd0ae5";
+  const RESERVE_OUTLOOK = "0eede912-8820-4c66-a58a-f7436d36b95f";
   const ELEXON = "https://data.elexon.co.uk/bmrs/api/v1/";
   const NESO = "https://api.neso.energy/api/3/action/datastore_search_sql";
+  const REPD = "https://www.gov.uk/government/publications/renewable-energy-planning-database-quarterly-extract";
+  const blockedFeeds = new Set(["gas", "solar", "repd"]);
+  const gbDate = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit" });
+  const calendarLabel = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", dateStyle: "medium" });
+  const displayDate = date => calendarLabel.format(Date.parse(`${date}T00:00:00Z`));
   const colours = ["#36a89a", "#dc9245", "#a38ae3", "#e7b73e", "#6f8ed9", "#83a44c"];
   const ageLimits = { fuel: 20, frequency: 5, demand: 90, price: 90, intensity: 90,
-    regions: 90, embedded: 240, solar: 90, history: 240, carbonForecast: 90, demandForecast: 120 };
+    regions: 90, embedded: 240, solar: 90, history: 240, carbonForecast: 90, demandForecast: 120,
+    imbalance: 120, renewableForecast: 120 };
   let busy = false, snapshot = false, historyRequest = 0, chartId = 0;
   const fmt = (value, digits = 1) => C.number(value) === null ? "Unavailable" :
     Number(value).toLocaleString("en-GB", { maximumFractionDigits: digits, minimumFractionDigits: digits });
@@ -356,11 +412,13 @@ code { overflow-wrap: anywhere; }
   }
   function target(id) { const el = $(id); el.replaceChildren(); return el; }
   function message(id, text) { target(id).append(node("p", text, "unavailable")); }
-  function source(id, label, time, url) {
+  function source(id, label, time, url, dateOnly = false) {
     const p = node("p", null, "stamp"), link = node("a", label);
     link.href = url;
     const limit = id === "history" && Number($("range").value) > 7 ? 2880 : ageLimits[id];
-    p.append(link, document.createTextNode(` · ${ukTime(time)} · ${C.describeAge(time, Date.now(), limit)}`));
+    const stamp = dateOnly ? displayDate(time) :
+      `${ukTime(time)} · ${C.describeAge(time, Date.now(), limit)}`;
+    p.append(link, document.createTextNode(` · ${stamp}`));
     if (snapshot) p.append(" · IMPORTED SNAPSHOT");
     else if (health.get(id)?.cached) p.append(" · CACHED RESPONSE");
     return p;
@@ -647,6 +705,62 @@ code { overflow-wrap: anywhere; }
         source("solar", "Sheffield Solar PV Live", row[t], "https://www.solar.sheffield.ac.uk/pvlive/"));
       $("embedded").append(el); return row;
     },
+    imbalance(payload) {
+      const values = C.imbalanceSeries(payload), last = values.at(-1);
+      if (!last) throw new Error("No indicative settlement periods published.");
+      const el = target("imbalance");
+      const samePrice = values.every(row => row.buy === row.sell);
+      const series = (samePrice ? [["buy", "Cash-out price"]] : [["buy", "Buy price"], ["sell", "Sell price"]])
+        .map(([field, name]) => ({ name, points: values.map(row => ({ x: C.instant(row.time), y: row[field] })) }));
+      if (samePrice) el.append(metric(last.buy, "£/MWh", 2));
+      else el.append(node("p", `Buy: ${fmt(last.buy, 2)} £/MWh · Sell: ${fmt(last.sell, 2)} £/MWh`));
+      el.append(node("p", `Net imbalance: ${fmt(last.volume)} MWh${last.volume > 0 ? " (system short)" : last.volume < 0 ? " (system long)" : ""}.`),
+        chart("Indicative GB cash-out prices", series, "£/MWh", { tableDigits: 2, gap: 1800000 }),
+        source("imbalance", "Elexon · indicative settlement period start", last.time, "https://bmrs.elexon.co.uk/system-prices"));
+      return values;
+    },
+    renewableForecast(payload) {
+      const values = C.renewableForecast(payload);
+      const el = target("renewableForecast");
+      const series = [["wind", "Embedded wind", colours[0]], ["solar", "Embedded solar", colours[3]]]
+        .map(([field, name, colour]) => ({ name, colour, points: values.map(row => ({ x: C.instant(row.time), y: row[field] })) }));
+      el.append(chart("Embedded wind and solar forecast", series, "GW", { tableDigits: 3, gap: 1800000 }),
+        source("renewableForecast", "NESO · first forecast interval", values[0].time,
+          "https://www.neso.energy/data-portal/embedded-wind-and-solar-forecasts"));
+      return values;
+    },
+    reserve(payload) {
+      const { published, days } = C.reserveOutlook(payload);
+      const el = target("reserve");
+      el.append(table("GB daily planning outlook", ["Forecast date", "Peak demand (GW)", "Reserve required (GW)", "National surplus (GW)"],
+        days.map(row => [displayDate(row.date), fmt(row.peak, 2), fmt(row.reserve, 2), fmt(row.surplus, 2)])),
+        source("reserve", "NESO · outlook publication date", published, "https://www.neso.energy/data-portal/daily-opmr", true));
+      return days;
+    },
+    repd(payload) {
+      const published = typeof payload?.published === "string" && C.calendarDate(payload.published.slice(0, 10));
+      if (!published || !Array.isArray(payload.groups) || !payload.groups.length) {
+        throw new Error("No renewable project summary.");
+      }
+      const groups = new Map();
+      for (const row of payload.groups) {
+        const key = `${row.country} · ${row.technology}`;
+        if (!groups.has(key)) groups.set(key, new Map());
+        groups.get(key).set(row.stage, row);
+      }
+      const stages = ["Operational", "Under Construction", "Awaiting Construction"];
+      const rows = [...groups].map(([label, capacities]) => [label, ...stages.map(stage => {
+        const row = capacities.get(stage);
+        if (!row) return "No records";
+        const capacity = C.number(row.mw) === null ? "Capacity unavailable" : `${fmt(C.scale(row.mw), 3)} GW`;
+        return `${capacity} · ${fmt(row.projects, 0)} records${row.missing ? ` (${fmt(row.missing, 0)} without MW)` : ""}`;
+      })]);
+      const el = target("repd");
+      el.append(table("Recorded renewable project capacity by country and stage",
+        ["Country and technology", ...stages], rows),
+        source("repd", "DESNZ Renewable Energy Planning Database · page updated", published, REPD, true));
+      return rows;
+    },
     gas(payload) {
       const data = C.gasSnapshot(payload), el = target("gasSummary"), metrics = node("div", null, "gas-metrics");
       [["Supply", data.supply, "mcm/d"], ["Demand", data.demand, "mcm/d"], ["Linepack", data.linepack, "mcm"]].forEach(([name, value, unit]) => {
@@ -679,6 +793,12 @@ code { overflow-wrap: anywhere; }
     const now = new Date(), ago = hours => new Date(now - hours * 3600000).toISOString();
     const query = params => new URLSearchParams(params).toString();
     const range = { from: ago(24), to: now.toISOString(), format: "json" };
+    const { year, month, day } = Object.fromEntries(gbDate.formatToParts(now).map(({ type, value }) => [type, value]));
+    const today = `${year}-${month}-${day}`;
+    // Step back one calendar day, which is not always 24 hours in UK time.
+    const yesterday = new Date(Date.parse(`${today}T00:00:00Z`) - 86400000).toISOString().slice(0, 10);
+    const settlementUrls = [today, yesterday].map(date => helper ? `/api/imbalance?date=${date}` :
+      `${ELEXON}balancing/settlement/system-prices/${date}?format=json`);
     return {
       fuel: ELEXON + "datasets/FUELINST?" + query(range),
       frequency: ELEXON + "system/frequency?" + query({ ...range, from: ago(2) }),
@@ -691,16 +811,25 @@ code { overflow-wrap: anywhere; }
       embedded: NESO + "?" + query({ sql: historySQL(1, true) }),
       history: NESO + "?" + query({ sql: historySQL(Number($("range").value)) }),
       solar: "https://api0.solar.sheffield.ac.uk/pvlive/api/v4/gsp/0",
-      gas: "https://data.nationalgas.com/api/latest-gas-flows"
+      gas: "https://data.nationalgas.com/api/latest-gas-flows",
+      imbalance: settlementUrls,
+      renewableForecast: NESO + "?" + query({ sql:
+        `SELECT "DATE_GMT", "TIME_GMT", "EMBEDDED_WIND_FORECAST", "EMBEDDED_SOLAR_FORECAST" FROM "${RENEWABLE_FORECAST}" ORDER BY "DATE_GMT", "TIME_GMT" LIMIT 48` }),
+      reserve: NESO + "?" + query({ sql:
+        `SELECT "Publish Date", "Date", "Peak Demand Forecast", "OPMR total", "National Surplus" FROM "${RESERVE_OUTLOOK}" ORDER BY "Publish Date" DESC, "Date" ASC LIMIT 48` }),
+      repd: REPD
     };
   }
   const labels = { fuel: "Elexon metered generation & links", demand: "Elexon demand",
     demandForecast: "Elexon demand forecast", frequency: "Elexon frequency", price: "Elexon wholesale index",
     intensity: "NESO national carbon", carbonForecast: "NESO carbon forecast", regions: "NESO regional carbon",
-    embedded: "NESO embedded generation", history: "NESO historical mix", solar: "Sheffield Solar PV Live", gas: "National Gas flows" };
+    embedded: "NESO embedded generation", history: "NESO historical mix", solar: "Sheffield Solar PV Live", gas: "National Gas flows",
+    imbalance: "Elexon indicative settlement", renewableForecast: "NESO embedded wind and solar forecast",
+    reserve: "NESO operational planning margin", repd: "DESNZ renewable planning register" };
   const targets = { fuel: ["mix", "links"], demand: ["demand"], demandForecast: [], frequency: ["frequency"],
     price: ["price"], intensity: ["intensity"], carbonForecast: ["carbonForecast"], regions: ["regions"],
-    embedded: ["embedded"], history: ["historyChart"], solar: [], gas: ["gasSummary"] };
+    embedded: ["embedded"], history: ["historyChart"], solar: [], gas: ["gasSummary"],
+    imbalance: ["imbalance"], renewableForecast: ["renewableForecast"], reserve: ["reserve"], repd: ["repd"] };
   function feedHealth() {
     target("feedHealth").append(table("Public feed status", ["Feed", "Status", "Last successful retrieval"],
       Object.keys(labels).map(id => [labels[id], health.get(id)?.text || "Not requested",
@@ -718,13 +847,20 @@ code { overflow-wrap: anywhere; }
       const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 45000);
       let payload;
       try {
-        const destination = helper ? `/api/${id}?${new URLSearchParams({ days: $("range").value })}` : url;
-        if (!helper && ["gas", "solar"].includes(id)) throw new Error("Browser-blocked feed. Use the optional local helper.");
-        const response = await fetch(destination, { signal: controller.signal, credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer" });
-        if (!response.ok) throw new Error(`Provider returned HTTP ${response.status}`);
-        const body = await response.text();
-        if (body.length > 12_000_000) throw new Error("Provider response exceeded size limit.");
-        payload = JSON.parse(body);
+        if (!helper && blockedFeeds.has(id)) throw new Error("Browser-blocked feed. Use the optional local helper.");
+        const read = async address => {
+          const response = await fetch(address, { signal: controller.signal, credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer" });
+          if (!response.ok) throw new Error(`Provider returned HTTP ${response.status}`);
+          const body = await response.text();
+          if (body.length > 12_000_000) throw new Error("Provider response exceeded size limit.");
+          return JSON.parse(body);
+        };
+        if (id === "imbalance") {
+          payload = await read(url[0]);
+          if (!C.rows(payload).length) payload = await read(url[1]);
+        } else {
+          payload = await read(helper ? `/api/${id}?${new URLSearchParams({ days: $("range").value })}` : url);
+        }
       } finally { clearTimeout(timer); }
       if (snapshot || (id === "history" && token !== historyRequest)) return;
       health.set(id, { text: "Retrieved successfully", cached: false });

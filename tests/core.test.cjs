@@ -80,6 +80,47 @@ test("NESO numeric strings stay separate; naive timestamps are interpreted as da
   assert.throws(() => C.historicalRows({ success: false }));
 });
 
+test("indicative settlement keeps the latest revision and both clock-change intervals", () => {
+  const data = C.imbalanceSeries({ data: [
+    { startTime: "2026-10-25T01:00+01:00", createdDateTime: "2026-10-25T02:05Z",
+      systemBuyPrice: -22, systemSellPrice: -22, netImbalanceVolume: -250 },
+    { startTime: "2026-10-25T00:00Z", createdDateTime: "2026-10-25T02:00Z", systemBuyPrice: 42 },
+    { startTime: "2026-10-25T01:00Z", createdDateTime: "2026-10-25T02:00Z",
+      systemBuyPrice: 0, systemSellPrice: null, netImbalanceVolume: 0 }
+  ] });
+  assert.deepEqual(data.map(row => [row.time, row.buy, row.sell, row.volume]), [
+    ["2026-10-25T00:00:00.000Z", -22, -22, -250],
+    ["2026-10-25T01:00:00.000Z", 0, null, 0]
+  ]);
+});
+
+test("embedded forecasts join GMT fields, preserve gaps and replay historic snapshots", () => {
+  const records = [
+    { DATE_GMT: "2020-06-02T00:00:00", TIME_GMT: "00:30", EMBEDDED_WIND_FORECAST: "3200", EMBEDDED_SOLAR_FORECAST: 0 },
+    { DATE_GMT: "2020-06-01T00:00:00", TIME_GMT: "23:30", EMBEDDED_WIND_FORECAST: "3000", EMBEDDED_SOLAR_FORECAST: "" },
+    { DATE_GMT: "2020-06-31T00:00:00", TIME_GMT: "00:30", EMBEDDED_WIND_FORECAST: "3200" }
+  ];
+  assert.deepEqual(C.renewableForecast({ success: true, result: { records } }), [
+    { time: "2020-06-01T23:30:00Z", wind: 3, solar: null },
+    { time: "2020-06-02T00:30:00Z", wind: 3.2, solar: 0 }
+  ]);
+});
+
+test("reserve outlook uses one publication without backfilling its missing values", () => {
+  const records = [
+    { "Publish Date": "2026-06-02", Date: "2026-06-03", "Peak Demand Forecast": 30000, "OPMR total": 5000, "National Surplus": -125 },
+    { "Publish Date": "2026-06-01", Date: "2026-06-03", "OPMR total": 6000, "National Surplus": 7000 },
+    { "Publish Date": "2026-06-02", Date: "2026-06-04", "OPMR total": 0, "National Surplus": null },
+    { "Publish Date": "2026-06-01", Date: "2026-06-05", "OPMR total": 5000 }
+  ];
+  assert.deepEqual(C.reserveOutlook({ success: true, result: { records } }), {
+    published: "2026-06-02", days: [
+      { date: "2026-06-03", peak: 30, reserve: 5, surplus: -0.125 },
+      { date: "2026-06-04", peak: null, reserve: 0, surplus: null }
+    ]
+  });
+});
+
 test("gas selects the latest column, preserves quality, nulls and distinct flow/linepack units", () => {
   const data = {
     publishedDate: "25/10/2026 01:32", timeHeaders: { data: ["01:28", "01:30"] },
