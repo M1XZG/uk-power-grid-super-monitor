@@ -450,7 +450,11 @@
       $("status").textContent = "IMPORTED SNAPSHOT · not live data";
     } catch (error) {
       $("snapshotStatus").textContent = error.message;
-      if (snapshot) { $("refresh").disabled = true; $("resume").hidden = false; $("status").textContent = "Snapshot import failed · return to live data"; }
+      if (snapshot) {
+        updateKpis(); feedHealth();
+        $("refresh").disabled = true; $("range").disabled = true; $("resume").hidden = false;
+        $("status").textContent = "Snapshot import failed · return to live data";
+      }
     } finally { event.target.value = ""; }
   });
   $("resume").addEventListener("click", () => {

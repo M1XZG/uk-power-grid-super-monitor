@@ -103,6 +103,13 @@ test("standalone file mode, partial failure, snapshot replay and narrow-screen a
     const download = await downloadEvent;
     assert.match(download.suggestedFilename(), /^grid-monitor-/);
     await download.delete();
+    await page.locator("#import").setInputFiles({
+      name: "empty.json", mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify({ version: 1, feeds: {} }))
+    });
+    await page.waitForFunction(() => document.querySelector("#status").textContent.includes("Snapshot import failed"));
+    assert.doesNotMatch(await page.locator("#kpis").innerText(), /123 gCO₂/);
+    assert.match(await page.locator("#kpis").innerText(), /Unavailable/);
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
 });
