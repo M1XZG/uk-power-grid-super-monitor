@@ -8,7 +8,7 @@ Despite the project name, the electricity coverage is **Great Britain**, not the
 
 ## Open it
 
-Download this repository's ZIP, extract it, then double-click **index.html**. Keep the file anywhere you like. A current Chrome, Edge, Firefox or Safari is recommended.
+On Windows, Linux or macOS, download this repository's ZIP, extract it, then double-click **index.html** or open it from your browser. Keep the file anywhere you like. A current Chrome, Edge, Firefox or Safari is recommended.
 
 The HTML contains all its own styles and scripts. It contacts public data providers directly, so an internet connection is needed for fresh data. Where browser storage works, the last successful responses survive a reload. Old observations retain their timestamps and are labelled as cached. File-origin storage is browser-dependent; export a snapshot for a portable offline copy.
 
@@ -22,7 +22,7 @@ Install Python 3.10 or later if it is not already available. On Windows, double-
 py -3 serve.py
 ```
 
-On Linux or macOS:
+On Linux or macOS, open a terminal in the extracted folder and run:
 
 ```sh
 python3 serve.py
@@ -133,7 +133,7 @@ CHROME_PATH=/usr/bin/google-chrome GRID_LIVE=1 npm run test:browser
 python3 serve.py --check-feeds
 ```
 
-Live checks are deliberately separate from CI; public outages should not make deterministic tests fail. The GitHub Actions workflow runs the unit/helper/browser checks and verifies that the generated HTML matches the sources.
+Live checks are deliberately separate from CI; public outages should not make deterministic tests fail. GitHub Actions runs the unit tests, loopback helper tests and standalone Chromium browser test on Ubuntu and macOS. It also checks that the generated HTML matches the sources.
 
 ## Inspiration
 
